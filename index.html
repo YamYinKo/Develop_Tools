@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevStudio Hub · 可扩展模块化开发者工作台</title>
+  <!-- 加载 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Fira Code"', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- 加载 js-yaml 用于完整的 YAML 解析与序列化 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+  <!-- 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-[#0b0f17] dark:text-slate-200 h-screen overflow-hidden flex antialiased selection:bg-orange-500/25 selection:text-orange-400">
+
+  <!-- ==================== 左侧可折叠模块化侧边栏 (Sidebar) ==================== -->
+  <aside id="app-sidebar" class="bg-white dark:bg-[#111622] border-r border-slate-200 dark:border-slate-800/90 flex flex-col shrink-0 z-30 select-none">
+    
+    <!-- 顶部 Brand Logo & 折叠按钮 -->
+    <div class="h-14 px-3 border-b border-slate-200/80 dark:border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 overflow-hidden">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-bold shadow-sm shadow-orange-500/25 shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div class="sidebar-text leading-tight truncate">
+          <div class="font-bold text-sm text-slate-900 dark:text-white tracking-tight">DevStudio</div>
+          <div class="text-[10px] text-slate-400 font-medium">模块化工具箱</div>
+        </div>
+      </div>
+
+      <!-- 一键折叠/展开侧边栏按钮 -->
+      <button
+        onclick="toggleSidebar()"
+        class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+        title="折叠 / 展开侧边导航栏"
+      >
+        <svg id="sidebar-collapse-icon" class="w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 中部：数据驱动动态生成的工具分类导航菜单 -->
+    <nav id="sidebar-nav-container" class="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 space-y-5">
+      <!-- 由 TOOL_REGISTRY 自动渲染 -->
+    </nav>
+
+    <!-- 底部：扩展指南入口 & 深/浅色主题切换 -->
+    <div class="p-2.5 border-t border-slate-200/80 dark:border-slate-800/90 space-y-1.5 shrink-0">
+      <!-- + 扩展新工具指南按钮 -->
+      <button
+        onclick="openExtendGuideModal()"
+        data-tooltip="扩展新工具指南"
+        class="sidebar-nav-item relative w-full h-9 px-2.5 rounded-xl flex items-center gap-2.5 text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50/80 hover:bg-orange-100/80 dark:bg-orange-500/10 dark:hover:bg-orange-500/20 border border-orange-200/70 dark:border-orange-500/20 transition-colors cursor-pointer"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span class="sidebar-text truncate">扩展新工具指南</span>
+      </button>
+
+      <!-- 深浅色主题切换按钮 -->
+      <button
+        onclick="toggleTheme()"
+        data-tooltip="切换深色 / 浅色模式"
+        class="sidebar-nav-item relative w-full h-9 px-2.5 rounded-xl flex items-center gap-2.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+      >
+        <svg id="theme-icon-sun" class="w-4 h-4 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <svg id="theme-icon-moon" class="w-4 h-4 shrink-0 hidden text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+        <span id="theme-label-text" class="sidebar-text truncate">切换浅色模式</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== 右侧完全独立的视图主容器 ==================== -->
+  <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+    
+    <!-- 顶部全局模块面包屑栏 -->
+    <header class="h-14 bg-white dark:bg-[#111622] border-b border-slate-200 dark:border-slate-800/90 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="header-category-badge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+          数据解析
+        </span>
+        <span class="text-slate-300 dark:text-slate-700">/</span>
+        <h1 id="header-module-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+          JSON 解析器
+        </h1>
+        <span id="header-module-desc" class="hidden md:inline text-xs text-slate-400 truncate ml-1">
+          — 实时校验、格式化美化、转义压缩与树形节点检视
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-100 dark:bg-slate-800/70 px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>模块状态独立隔离</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- 模块视图挂载舞台 (各模块 DOM 完全独立，互不干扰) -->
+    <main class="flex-1 overflow-hidden relative p-3 sm:p-4">
+
+      <!-- =====================================================================
+           模块 1：独立 JSON 解析器 (id: 'view-json-parser')
+           ===================================================================== -->
+      <section id="view-json-parser" class="tool-view h-full grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        
+        <!-- 左侧：JSON 输入与操作区 (50%) -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <!-- 顶部操作工具栏 -->
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <div class="flex flex-wrap items-center gap-1">
+              <button onclick="JsonModule.loadSample()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                加载示例
+              </button>
+              <label class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                导入 .json
+                <input type="file" accept=".json,.txt" class="hidden" onchange="JsonModule.handleFileUpload(event)" />
+              </label>
+              <button onclick="JsonModule.format()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer">
+                ✨ 格式化
+              </button>
+              <button onclick="JsonModule.minify()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                压缩
+              </button>
+              <button onclick="JsonModule.escapeStr()" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer" title="将 JSON 转为带反斜杠的转义字符串">
+                转义
+              </button>
+              <button onclick="JsonModule.unescapeStr()" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer" title="去除字符串中的转义反斜杠">
+                去转义
+              </button>
+            </div>
+
+            <button onclick="JsonModule.clear()" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">
+              清空
+            </button>
+          </div>
+
+          <!-- 文本编辑区（支持拖拽文件） -->
+          <div
+            class="flex-1 flex flex-col relative overflow-hidden"
+            ondragover="event.preventDefault(); this.classList.add('ring-2', 'ring-blue-500/50');"
+            ondragleave="this.classList.remove('ring-2', 'ring-blue-500/50');"
+            ondrop="JsonModule.handleDrop(event)"
+          >
+            <textarea
+              id="json-input-editor"
+              spellcheck="false"
+              oninput="JsonModule.onInput()"
+              placeholder="在此粘贴 JSON 字符串，或将本地 .json 文件拖拽至此..."
+              class="flex-1 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"
+            ></textarea>
+
+            <!-- 底部校验状态栏 -->
+            <div class="px-3.5 py-2 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between gap-2 text-xs shrink-0">
+              <div id="json-status-indicator" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span>JSON 语法有效</span>
+              </div>
+              <div id="json-char-count" class="font-mono text-[11px] text-slate-400 shrink-0">0 字符</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：JSON 可视化树形结构区 (50%) -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <!-- 右侧顶部工具栏（搜索、展开、折叠、复制） -->
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <!-- 关键词搜索框 -->
+            <div class="relative flex-1 min-w-[140px] max-w-[230px]">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                id="json-tree-search"
+                oninput="JsonModule.onSearch(this.value)"
+                placeholder="搜索 Key 或 Value..."
+                class="w-full h-7 pl-8 pr-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="JsonModule.toggleAllNodes(false)" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                全部展开
+              </button>
+              <button onclick="JsonModule.toggleAllNodes(true)" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                全部折叠
+              </button>
+              <button onclick="JsonModule.copyFormatted()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer">
+                复制 JSON
+              </button>
+            </div>
+          </div>
+
+          <!-- 树形渲染容器 -->
+          <div id="json-tree-container" class="flex-1 overflow-auto p-4 font-mono text-[13px] leading-relaxed select-text"></div>
+
+          <!-- 底部提示：点击节点复制路径 -->
+          <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
+            <span>💡 提示：点击任意字段键名可复制其 <code class="text-blue-500">JSONPath</code> 路径，点击值可复制节点值</span>
+            <span id="json-search-match-count" class="text-amber-500 font-medium"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           模块 2：独立 YAML 解析器 (id: 'view-yaml-parser')
+           ===================================================================== -->
+      <section id="view-yaml-parser" class="tool-view hidden h-full grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        
+        <!-- 左侧：YAML 编辑器与语法校验 (50%) -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="YamlModule.loadSample()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                K8s / Compose 示例
+              </button>
+              <label class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                导入 .yaml
+                <input type="file" accept=".yaml,.yml,.txt" class="hidden" onchange="YamlModule.handleFileUpload(event)" />
+              </label>
+              <button onclick="YamlModule.formatYaml()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer">
+                ✨ 格式化重排
+              </button>
+            </div>
+
+            <button onclick="YamlModule.clear()" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">
+              清空
+            </button>
+          </div>
+
+          <div
+            class="flex-1 flex flex-col relative overflow-hidden"
+            ondragover="event.preventDefault(); this.classList.add('ring-2', 'ring-emerald-500/50');"
+            ondragleave="this.classList.remove('ring-2', 'ring-emerald-500/50');"
+            ondrop="YamlModule.handleDrop(event)"
+          >
+            <textarea
+              id="yaml-input-editor"
+              spellcheck="false"
+              oninput="YamlModule.onInput()"
+              placeholder="在此输入或粘贴 YAML 配置（注意缩进空格），或将 .yaml / .yml 文件拖入此处..."
+              class="flex-1 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"
+            ></textarea>
+
+            <!-- 底部 YAML 语法校验状态栏（精准展示 mark.line 行号） -->
+            <div class="px-3.5 py-2 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between gap-2 text-xs shrink-0">
+              <div id="yaml-status-indicator" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span>YAML 语法有效</span>
+              </div>
+              <div id="yaml-line-count" class="font-mono text-[11px] text-slate-400 shrink-0">0 行</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：YAML 转换与结构预览区 (50%) -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <!-- 右侧顶部输出模式切换 & 联动导出栏 -->
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <!-- 输出模式切换 -->
+            <div class="inline-flex bg-slate-200/70 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200/60 dark:border-slate-800">
+              <button id="yaml-mode-pretty-json" onclick="YamlModule.setOutputMode('pretty-json')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-2xs transition-all cursor-pointer">
+                格式化 JSON
+              </button>
+              <button id="yaml-mode-minify-json" onclick="YamlModule.setOutputMode('minify-json')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                单行 JSON
+              </button>
+              <button id="yaml-mode-tree" onclick="YamlModule.setOutputMode('tree')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                结构化树形
+              </button>
+            </div>
+
+            <!-- 复制、下载、跨模块联动 -->
+            <div class="flex items-center gap-1.5">
+              <button onclick="YamlModule.copyOutput()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                复制
+              </button>
+              <button onclick="YamlModule.downloadFile('json')" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer" title="导出为 .json 文件">
+                导出 JSON
+              </button>
+              <button onclick="YamlModule.downloadFile('yaml')" class="px-2 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer" title="导出为 .yaml 文件">
+                导出 YAML
+              </button>
+              <button onclick="YamlModule.sendToJsonParser()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer" title="将转换后的 JSON 发送到 JSON 解析器进行深度检视">
+                发送到 JSON 解析器 ↗
+              </button>
+            </div>
+          </div>
+
+          <!-- 输出展示区 -->
+          <div class="flex-1 overflow-auto p-4 font-mono text-[13px] leading-relaxed">
+            <pre id="yaml-output-text" class="whitespace-pre-wrap break-all text-slate-800 dark:text-slate-200"></pre>
+            <div id="yaml-output-tree" class="hidden select-text"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           模块 3：独立 cURL 接口调试台 (id: 'view-curl-client')
+           ===================================================================== -->
+      <section id="view-curl-client" class="tool-view hidden h-full flex flex-col gap-3">
+        
+        <!-- 1. 顶部请求控制栏 -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 shadow-xs">
+          <!-- Method + URL 组合栏 -->
+          <div class="flex-1 flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300/80 dark:border-slate-700 rounded-xl focus-within:ring-2 focus-within:ring-orange-500/25 focus-within:border-orange-500 transition-all">
+            <!-- HTTP Method 选择器 -->
+            <div class="relative pl-1.5 shrink-0" id="curl-method-wrapper">
+              <button
+                type="button"
+                id="curl-method-btn"
+                onclick="CurlModule.toggleMethodMenu(event)"
+                class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-xs font-bold tracking-wide bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400 cursor-pointer"
+              >
+                <span id="curl-method-label">POST</span>
+                <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 12 12" fill="none">
+                  <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <div id="curl-method-menu" class="hidden absolute left-1.5 top-full mt-1.5 w-32 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-1 z-50 animate-pop">
+                <button type="button" onclick="CurlModule.setMethod('GET')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800"><span>GET</span><span class="text-[10px] font-normal text-slate-400">查询</span></button>
+                <button type="button" onclick="CurlModule.setMethod('POST')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-orange-500 hover:bg-slate-100 dark:hover:bg-slate-800"><span>POST</span><span class="text-[10px] font-normal text-slate-400">提交</span></button>
+                <button type="button" onclick="CurlModule.setMethod('PUT')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-800"><span>PUT</span><span class="text-[10px] font-normal text-slate-400">更新</span></button>
+                <button type="button" onclick="CurlModule.setMethod('PATCH')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-purple-500 hover:bg-slate-100 dark:hover:bg-slate-800"><span>PATCH</span><span class="text-[10px] font-normal text-slate-400">局部</span></button>
+                <button type="button" onclick="CurlModule.setMethod('DELETE')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800"><span>DELETE</span><span class="text-[10px] font-normal text-slate-400">删除</span></button>
+              </div>
+            </div>
+
+            <div class="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1.5"></div>
+
+            <!-- URL 输入框（支持直接粘贴 curl 命令自动拆解） -->
+            <input
+              type="text"
+              id="curl-url-input"
+              value="https://jsonplaceholder.typicode.com/posts"
+              oninput="CurlModule.onUrlInput(this.value)"
+              onpaste="CurlModule.onUrlPaste(event)"
+              placeholder="输入接口 URL，或直接在此粘贴 curl -X POST ... 命令自动解析"
+              class="flex-1 h-9 bg-transparent px-2 text-xs sm:text-sm font-mono text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none min-w-0"
+            />
+          </div>
+
+          <!-- 主按钮组 -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              id="curl-send-btn"
+              onclick="CurlModule.sendRequest()"
+              class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white shadow-sm shadow-orange-500/20 transition-all cursor-pointer"
+            >
+              <svg id="curl-send-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+              <svg id="curl-send-spinner" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+              </svg>
+              <span id="curl-send-text">发送请求 (Send)</span>
+            </button>
+
+            <button
+              onclick="CurlModule.openImportModal()"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
+            >
+              <span>粘贴导入 cURL</span>
+            </button>
+
+            <button
+              onclick="CurlModule.toggleHistoryPanel()"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
+              title="展开 / 收起右侧请求历史面板（记录本地持久化，关闭浏览器也不丢失）"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>请求历史</span>
+              <span id="curl-history-badge" class="px-1.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-500">0</span>
+            </button>
+
+            <button
+              onclick="CurlModule.exportCurl()"
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
+              title="将当前请求参数导出为标准 cURL 命令"
+            >
+              <span>导出为 cURL</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 主操作区（左） + 请求历史常驻面板（右） -->
+        <div class="flex-1 flex gap-3 min-h-0">
+        <div class="flex-1 grid grid-rows-2 gap-3 min-h-0 min-w-0">
+          
+          <!-- 上半区：请求参数配置 (Query Params / Headers / Body) -->
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="px-3.5 h-10 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <div class="flex items-center gap-1">
+                <button id="curl-req-tab-params" onclick="CurlModule.switchReqTab('params')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-orange-600 dark:text-orange-400 shadow-2xs border border-slate-200/70 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer">
+                  <span>Query Params</span>
+                  <span id="curl-params-badge" class="px-1.5 rounded-full text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">0</span>
+                </button>
+                <button id="curl-req-tab-headers" onclick="CurlModule.switchReqTab('headers')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 cursor-pointer">
+                  <span>Headers</span>
+                  <span id="curl-headers-badge" class="px-1.5 rounded-full text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">2</span>
+                </button>
+                <button id="curl-req-tab-body" onclick="CurlModule.switchReqTab('body')" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                  Body (JSON)
+                </button>
+              </div>
+
+              <!-- 右侧快捷操作 -->
+              <div id="curl-req-actions">
+                <button onclick="CurlModule.addKvRow('params')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-500/10 cursor-pointer">
+                  + 添加参数
+                </button>
+              </div>
+            </div>
+
+            <!-- Params 列表容器 -->
+            <div id="curl-req-panel-params" class="flex-1 overflow-auto p-3.5 space-y-2"></div>
+
+            <!-- Headers 列表容器 -->
+            <div id="curl-req-panel-headers" class="hidden flex-1 overflow-auto p-3.5 space-y-2"></div>
+
+            <!-- Body JSON 编辑器容器 -->
+            <div id="curl-req-panel-body" class="hidden flex-1 flex flex-col overflow-hidden">
+              <textarea
+                id="curl-body-editor"
+                spellcheck="false"
+                placeholder='{"key": "value"}'
+                class="flex-1 w-full p-3.5 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"
+              >{
+  "title": "DevStudio cURL 接口调试测试",
+  "body": "支持粘贴完整 cURL 自动解析并发送真实请求",
+  "userId": 101
+}</textarea>
+            </div>
+          </div>
+
+          <!-- 下半区：响应结果区 -->
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <!-- 响应状态栏与视图 Tabs -->
+            <div class="px-3.5 h-10 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <div class="flex items-center gap-1">
+                <button id="curl-res-tab-pretty" onclick="CurlModule.switchResTab('pretty')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs border border-slate-200/70 dark:border-slate-700 cursor-pointer">
+                  Pretty 折叠树
+                </button>
+                <button id="curl-res-tab-raw" onclick="CurlModule.switchResTab('raw')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                  Raw 原始文本
+                </button>
+                <button id="curl-res-tab-headers" onclick="CurlModule.switchResTab('headers')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 cursor-pointer">
+                  <span>Response Headers</span>
+                  <span id="curl-res-headers-badge" class="px-1.5 rounded-full text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">0</span>
+                </button>
+              </div>
+
+              <!-- 状态码、耗时、大小 & 跨模块联动 -->
+              <div class="flex items-center gap-2 text-xs">
+                <span id="curl-res-status" class="px-2 py-0.5 rounded-md font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                  等待发送请求
+                </span>
+                <span id="curl-res-time" class="hidden sm:inline font-mono text-[11px] text-slate-400">0 ms</span>
+                <span id="curl-res-size" class="hidden sm:inline font-mono text-[11px] text-slate-400">0 B</span>
+                <button
+                  onclick="CurlModule.sendResponseToJsonParser()"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer"
+                  title="将当前接口响应体发送到 JSON 解析器中检视"
+                >
+                  发送到 JSON 解析器 ↗
+                </button>
+              </div>
+            </div>
+
+            <!-- CORS 跨域报错友好排查条 -->
+            <div id="curl-cors-banner" class="hidden mx-3.5 mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 text-xs text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+              <div class="space-y-0.5">
+                <div class="font-bold">⚠️ 浏览器 CORS 跨域安全策略拦截了此请求</div>
+                <div class="text-[11px] text-amber-700 dark:text-amber-300">目标服务未开启跨域头（Access-Control-Allow-Origin），纯前端无法直接读取响应。</div>
+              </div>
+              <button
+                onclick="CurlModule.runMockResponse()"
+                class="px-3 py-1.5 rounded-lg font-semibold bg-amber-600 hover:bg-amber-700 text-white shrink-0 transition-colors cursor-pointer"
+              >
+                ⚡ 运行内置 Mock 响应体验
+              </button>
+            </div>
+
+            <!-- 响应内容展示区 -->
+            <div class="flex-1 overflow-auto p-3.5 font-mono text-[13px] leading-relaxed">
+              <div id="curl-res-panel-pretty" class="select-text">
+                <div class="text-slate-400 text-xs font-sans py-6 text-center">点击上方橙色「发送请求 (Send)」按钮发起请求（默认已预填公开测试接口，可直接发送）</div>
+              </div>
+              <pre id="curl-res-panel-raw" class="hidden whitespace-pre-wrap break-all text-slate-800 dark:text-slate-200"></pre>
+              <div id="curl-res-panel-headers" class="hidden font-sans text-xs space-y-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 右侧：请求历史常驻面板（点击任意一条即可还原那次请求） -->
+        <aside id="curl-history-panel" class="w-72 xl:w-80 shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <!-- 面板头 -->
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <svg class="w-3.5 h-3.5 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span class="text-xs font-bold text-slate-900 dark:text-white truncate">请求历史</span>
+              <span id="curl-history-total" class="px-1.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-500 shrink-0">0</span>
+            </div>
+            <button
+              onclick="CurlModule.toggleHistoryPanel()"
+              title="收起面板（可用顶部「请求历史」按钮重新展开）"
+              class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- 分组栏：下拉选择分组（分组再多也只占一行）+ 新建分组 -->
+          <div class="px-2.5 py-2 border-b border-slate-200/80 dark:border-slate-800 shrink-0 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <select id="curl-group-select" onchange="CurlModule.setGroupFilter(Number(this.value))" title="选择要查看的分组；选中的分组同时是新请求的归入位置" class="w-full h-8 pl-2.5 pr-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-orange-400 cursor-pointer appearance-none truncate dark:[color-scheme:dark]"></select>
+                <svg class="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <button onclick="CurlModule.createGroup()" title="新建分组" class="shrink-0 h-8 px-2.5 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 hover:border-orange-400/70 cursor-pointer transition-colors">＋ 新建</button>
+            </div>
+            <div id="curl-group-manage"></div>
+          </div>
+
+          <!-- 历史列表：整卡可点击还原 -->
+          <div id="curl-history-list" class="flex-1 overflow-y-auto p-2.5 space-y-2 select-text"></div>
+
+          <!-- 底部备份操作 -->
+          <div class="px-2.5 py-2 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex items-center gap-1.5 shrink-0">
+            <button onclick="CurlModule.exportHistory()" class="flex-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 cursor-pointer" title="把全部历史导出为 JSON 备份文件，防止浏览器数据被清理后丢失">导出备份</button>
+            <label class="flex-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 cursor-pointer text-center" title="从备份 JSON 文件恢复历史记录">
+              导入备份
+              <input type="file" accept=".json" class="hidden" onchange="CurlModule.handleHistoryImport(event)" />
+            </label>
+            <button onclick="CurlModule.clearHistory()" class="px-2 py-1 rounded-lg text-[11px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 border border-red-200/70 dark:border-red-500/20 cursor-pointer" title="清空全部历史记录">清空</button>
+          </div>
+        </aside>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           模块 4：Diff 文本 / JSON 对比器 · 多版本文件存档 (id: 'view-diff')
+           ===================================================================== -->
+      <section id="view-diff" class="tool-view hidden h-full flex flex-col gap-3">
+
+        <!-- 顶部工具栏：保存版本 / 示例 / 交换 / 对比选项 / 已存文件与版本选择 -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3 flex flex-col gap-2.5 shrink-0 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="DiffModule.openSaveModal()" title="将左侧 A 或右侧 B 的内容按版本保存到本地文件版本库" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-2xs shadow-rose-500/20 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                </svg>
+                <span>保存版本</span>
+              </button>
+              <button onclick="DiffModule.loadSample()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">载入示例</button>
+              <button onclick="DiffModule.swapSides()" title="交换左右两侧内容与版本标记" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">⇄ 交换左右</button>
+              <button onclick="DiffModule.toggleVaultPanel()" title="展开 / 收起右侧文件版本库面板" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                </svg>
+                <span>文件版本库</span>
+                <span id="diff-vault-badge" class="px-1.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500">0</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-500/20">✓ 自动忽略字段顺序</span>
+              <button id="diff-opt-array" onclick="DiffModule.toggleArrayOrder()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400">忽略数组顺序</button>
+              <button id="diff-opt-only" onclick="DiffModule.toggleOnlyDiff()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer bg-white dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400">仅看差异</button>
+            </div>
+          </div>
+
+          <!-- 已存文件与版本快捷对比栏 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">已存文件：</span>
+            <select id="diff-file-select" onchange="DiffModule.onSelectFile(this.value)" title="切换当前查看的已保存文件，或选择「全部文件」进行跨文件对比" class="h-7 max-w-[200px] px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-rose-500 cursor-pointer dark:[color-scheme:dark]"></select>
+            <span class="text-[11px] text-slate-400 ml-1 shrink-0">A 原始：</span>
+            <select id="diff-ver-a" onchange="if(this.value){DiffModule.applyVersionKey(this.value,'a');}" class="h-7 max-w-[215px] px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer dark:[color-scheme:dark]"></select>
+            <span class="text-[11px] text-slate-400 ml-1 shrink-0">B 最新：</span>
+            <select id="diff-ver-b" onchange="if(this.value){DiffModule.applyVersionKey(this.value,'b');}" class="h-7 max-w-[215px] px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer dark:[color-scheme:dark]"></select>
+            <button id="diff-latest-btn" onclick="DiffModule.compareLatestVersions()" title="载入当前文件的最近两个版本：较早版本在左（A），最新版本在右（B）" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">对比最近两版</button>
+          </div>
+        </div>
+
+        <!-- 主体：左侧对比工作区 + 右侧文件版本库面板 -->
+        <div class="flex-1 flex gap-3 min-h-0">
+          <!-- 左侧主工作区：上半左右输入，下半对比结果 -->
+          <div class="flex-1 grid grid-rows-[minmax(0,1.05fr)_minmax(0,1fr)] gap-3 min-h-0 min-w-0">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 min-h-0">
+              <!-- 左侧 A -->
+              <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+                <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">A</span>
+                    <span id="diff-label-a" class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">原始 / 基线</span>
+                    <span id="diff-ver-tag-a" class="text-[11px] font-medium text-blue-600 dark:text-blue-400 truncate"></span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <label class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer" title="导入本地文本 / JSON / YAML / 配置文件到 A">
+                      导入
+                      <input type="file" class="hidden" onchange="DiffModule.handleFileUpload(event, 'a')" />
+                    </label>
+                    <button onclick="DiffModule.pasteClipboard('a')" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">剪贴板</button>
+                    <button onclick="DiffModule.openSaveModal('a')" title="将 A 侧内容保存为文件版本" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">存版本</button>
+                    <button onclick="DiffModule.clearSide('a')" class="px-1.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">清空</button>
+                  </div>
+                </div>
+                <div
+                  class="flex-1 min-h-0 flex flex-col relative overflow-hidden"
+                  ondragover="event.preventDefault(); this.classList.add('ring-2', 'ring-blue-500/50');"
+                  ondragleave="this.classList.remove('ring-2', 'ring-blue-500/50');"
+                  ondrop="DiffModule.handleDrop(event, 'a')"
+                >
+                  <textarea id="diff-input-a" spellcheck="false" oninput="DiffModule.onEditorInput('a')" placeholder="粘贴旧版本内容、从版本库载入，或将本地文件拖拽至此…" class="flex-1 min-h-0 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
+                </div>
+                <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400 shrink-0 font-mono flex items-center justify-between gap-2">
+                  <span id="diff-meta-a">空</span>
+                  <span id="diff-fmt-a" class="text-[10px]"></span>
+                </div>
+              </div>
+
+              <!-- 右侧 B -->
+              <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+                <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300 shrink-0">B</span>
+                    <span id="diff-label-b" class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">最新 / 待保存</span>
+                    <span id="diff-ver-tag-b" class="text-[11px] font-medium text-orange-500 dark:text-orange-400 truncate"></span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <label class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer" title="导入本地文本 / JSON / YAML / 配置文件到 B">
+                      导入
+                      <input type="file" class="hidden" onchange="DiffModule.handleFileUpload(event, 'b')" />
+                    </label>
+                    <button onclick="DiffModule.pasteClipboard('b')" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">剪贴板</button>
+                    <button onclick="DiffModule.openSaveModal('b')" title="将 B 侧内容保存为文件新版本" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer">存版本</button>
+                    <button onclick="DiffModule.clearSide('b')" class="px-1.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">清空</button>
+                  </div>
+                </div>
+                <div
+                  class="flex-1 min-h-0 flex flex-col relative overflow-hidden"
+                  ondragover="event.preventDefault(); this.classList.add('ring-2', 'ring-orange-500/50');"
+                  ondragleave="this.classList.remove('ring-2', 'ring-orange-500/50');"
+                  ondrop="DiffModule.handleDrop(event, 'b')"
+                >
+                  <textarea id="diff-input-b" spellcheck="false" oninput="DiffModule.onEditorInput('b')" placeholder="粘贴新版本内容或拖拽新文件至此，核对差异后点「存版本」归档…" class="flex-1 min-h-0 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
+                </div>
+                <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400 shrink-0 font-mono flex items-center justify-between gap-2">
+                  <span id="diff-meta-b">空</span>
+                  <span id="diff-fmt-b" class="text-[10px]"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 对比结果 -->
+            <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+              <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xs font-bold text-slate-900 dark:text-white shrink-0">对比结果</span>
+                  <span id="diff-summary" class="text-[11px] truncate">等待输入</span>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0 text-[11px]">
+                  <span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-sm bg-emerald-400"></span>新增</span>
+                  <span class="inline-flex items-center gap-1 text-red-600 dark:text-red-400"><span class="w-2 h-2 rounded-sm bg-red-400"></span>删除</span>
+                  <span class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"><span class="w-2 h-2 rounded-sm bg-amber-400"></span>修改</span>
+                  <button onclick="DiffModule.copyResult()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer">复制差异</button>
+                </div>
+              </div>
+              <div id="diff-result" class="flex-1 overflow-auto font-mono text-xs leading-relaxed select-text"></div>
+            </div>
+          </div>
+
+          <!-- 右侧：文件版本库常驻面板（按文件 + 版本号归档管理，随时载入对比 / 复制 / 下载） -->
+          <aside id="diff-vault-panel" class="w-72 xl:w-80 shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <!-- 面板头 -->
+            <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                </svg>
+                <span class="text-xs font-bold text-slate-900 dark:text-white truncate">文件版本库</span>
+                <span id="diff-vault-total" class="px-1.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 shrink-0">0</span>
+              </div>
+              <button
+                onclick="DiffModule.toggleVaultPanel()"
+                title="收起面板（可用顶部「文件版本库」按钮重新展开）"
+                class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- 搜索栏 + 快速归档 -->
+            <div class="px-2.5 py-2 border-b border-slate-200/80 dark:border-slate-800 shrink-0 flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  id="diff-vault-search"
+                  type="text"
+                  oninput="DiffModule.onVaultSearch(this.value)"
+                  placeholder="搜索文件名 / 版本 / 备注…"
+                  class="w-full h-8 pl-7 pr-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-rose-400"
+                />
+              </div>
+              <button onclick="DiffModule.openSaveModal()" title="将当前编辑器内容保存为新版本" class="shrink-0 h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-rose-500 hover:bg-rose-600 text-white transition-colors cursor-pointer">＋ 存版</button>
+            </div>
+
+            <!-- 已保存文件与版本时间线列表 -->
+            <div id="diff-vault-list" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 select-text"></div>
+
+            <!-- 底部存储信息与备份操作 -->
+            <div class="px-2.5 py-2 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-1.5 shrink-0">
+              <div id="diff-vault-storage-info" class="text-[10px] text-slate-400 truncate text-center">本地持久化存储</div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="DiffModule.exportVault()" class="flex-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 cursor-pointer" title="将全部文件及所有历史版本导出为 JSON 备份文件">导出备份</button>
+                <label class="flex-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 cursor-pointer text-center" title="从 JSON 备份文件合并导入已保存的文件与版本">
+                  导入备份
+                  <input type="file" accept=".json" class="hidden" onchange="DiffModule.handleVaultImport(event)" />
+                </label>
+                <button onclick="DiffModule.clearVault()" class="px-2 py-1 rounded-lg text-[11px] font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 border border-red-200/70 dark:border-red-500/20 cursor-pointer" title="清空全部已保存文件和版本">清空</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           模块 5：时间戳转换器 (id: 'view-timestamp')
+           ===================================================================== -->
+      <section id="view-timestamp" class="tool-view hidden h-full flex flex-col gap-3">
+
+        <!-- 时区切换 + 实时时间 -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">时区</span>
+            <select id="ts-tz" onchange="TimestampModule.setTimezone(this.value)" class="h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-sky-500 cursor-pointer"></select>
+            <span id="ts-tz-offset" class="font-mono text-[11px] text-slate-400"></span>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+            <span id="ts-now-text" class="font-mono text-slate-700 dark:text-slate-200 tabular-nums">—</span>
+            <span class="text-[11px] text-slate-400">实时刷新中</span>
+          </div>
+        </div>
+
+        <!-- 实时 Unix 时间戳 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+          <div onclick="copyTextSafe(document.getElementById('ts-now-s').textContent, '已复制秒级时间戳')" title="点击复制" class="rounded-2xl border border-orange-200/70 dark:border-orange-500/25 bg-gradient-to-br from-orange-50 to-rose-50/70 dark:from-orange-500/15 dark:to-rose-500/5 p-4 cursor-pointer hover:brightness-[1.03] transition">
+            <div class="text-[11px] font-bold text-orange-700/80 dark:text-orange-300/80 tracking-wide">当前秒级时间戳 · 10 位</div>
+            <div id="ts-now-s" class="mt-1 font-mono text-2xl sm:text-[28px] font-bold text-slate-900 dark:text-white tabular-nums leading-tight">—</div>
+            <div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Unix Timestamp (seconds) · 点击复制</div>
+          </div>
+          <div onclick="copyTextSafe(document.getElementById('ts-now-ms').textContent, '已复制毫秒时间戳')" title="点击复制" class="rounded-2xl border border-sky-200/70 dark:border-sky-500/25 bg-gradient-to-br from-sky-50 to-indigo-50/70 dark:from-sky-500/15 dark:to-indigo-500/5 p-4 cursor-pointer hover:brightness-[1.03] transition">
+            <div class="text-[11px] font-bold text-sky-700/80 dark:text-sky-300/80 tracking-wide">当前毫秒时间戳 · 13 位</div>
+            <div id="ts-now-ms" class="mt-1 font-mono text-2xl sm:text-[28px] font-bold text-slate-900 dark:text-white tabular-nums leading-tight">—</div>
+            <div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Unix Timestamp (milliseconds) · 点击复制</div>
+          </div>
+        </div>
+
+        <!-- 双向互转 -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-0">
+          <!-- 时间戳 → 日期 -->
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">时间戳 → 日期</span>
+              <button onclick="TimestampModule.fillNow()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">填入当前时间</button>
+            </div>
+            <div class="p-3 space-y-1 shrink-0">
+              <input id="ts-input" type="text" oninput="TimestampModule.convert()" placeholder="输入 Unix 时间戳，如 1762944000（秒）或 1762944000000（毫秒）" class="w-full h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 placeholder:font-sans placeholder:text-xs focus:outline-none focus:border-sky-500" />
+              <div id="ts-unit-hint" class="text-[11px] text-sky-600 dark:text-sky-400 font-medium"></div>
+            </div>
+            <div id="ts-to-date-result" class="flex-1 overflow-auto px-2 pb-2 select-text"></div>
+          </div>
+          <!-- 日期 → 时间戳 -->
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400">日期 → 时间戳</span>
+              <button onclick="TimestampModule.fillNow()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">填入当前时间</button>
+            </div>
+            <div class="p-3 space-y-1 shrink-0">
+              <input id="ts-dt-input" type="datetime-local" step="1" oninput="TimestampModule.convert()" class="w-full h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-orange-500 dark:[color-scheme:dark]" />
+              <div class="text-[11px] text-slate-400">输入框按上方所选时区解释这个时间</div>
+            </div>
+            <div id="ts-to-stamp-result" class="flex-1 overflow-auto px-2 pb-2 select-text"></div>
+          </div>
+        </div>
+
+        <!-- 快捷时间点 -->
+        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 shrink-0 shadow-xs">
+          <div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">快捷时间点（秒级 · 所选时区的零点，点击复制）</div>
+          <div id="ts-quick" class="px-3 pb-3 flex flex-wrap gap-2"></div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           模块 6：编解码全家桶 (id: 'view-codec')
+           ===================================================================== -->
+      <section id="view-codec" class="tool-view hidden h-full flex flex-col gap-3">
+
+        <!-- 类型切换 + 选项 -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div class="inline-flex bg-slate-200/70 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-xs">
+            <button id="codec-tab-base64" onclick="CodecModule.setTab('base64')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-400 shadow-2xs border border-slate-200/70 dark:border-slate-700 cursor-pointer transition-all">Base64</button>
+            <button id="codec-tab-url" onclick="CodecModule.setTab('url')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all">URL 编解码</button>
+            <button id="codec-tab-unicode" onclick="CodecModule.setTab('unicode')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all">Unicode 转义</button>
+          </div>
+          <div id="codec-options" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+
+        <!-- 输入 / 输出 -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-0">
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400 shrink-0">输入</span>
+                <span id="codec-input-hint" class="text-[11px] text-slate-400 truncate"></span>
+              </div>
+              <button onclick="CodecModule.swap()" title="把右侧结果放回左侧输入框，继续做下一步转换" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer shrink-0">⇄ 结果移到输入</button>
+            </div>
+            <textarea id="codec-input" spellcheck="false" oninput="CodecModule.updateCounts()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')CodecModule.run('encode')" class="flex-1 min-h-0 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
+            <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400 shrink-0 font-mono"><span id="codec-input-count">0 字符</span></div>
+          </div>
+          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+              <div class="flex items-center gap-1.5">
+                <button id="codec-encode-btn" onclick="CodecModule.run('encode')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition-colors cursor-pointer">编码 →</button>
+                <button id="codec-decode-btn" onclick="CodecModule.run('decode')" class="px-3 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">← 解码</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="CodecModule.clear()" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">清空</button>
+                <button onclick="CodecModule.copyOutput()" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer">复制结果</button>
+              </div>
+            </div>
+            <textarea id="codec-output" spellcheck="false" placeholder="结果将显示在这里" class="flex-1 min-h-0 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
+            <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400 shrink-0 font-mono flex justify-between gap-2"><span id="codec-output-count">0 字符</span><span id="codec-output-extra"></span></div>
+          </div>
+        </div>
+
+        <!-- Base64 图片区（仅 Base64 标签显示） -->
+        <div id="codec-image-panel" class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 shrink-0 shadow-xs hidden">
+          <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/15 dark:text-fuchsia-400 shrink-0">图片 ⇄ Base64</span>
+              <span class="text-[11px] text-slate-400 truncate">拖入图片生成 Data URL；或把图片 Base64 / Data URL 粘到左侧点「解码」自动预览</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <label class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">选择图片<input type="file" accept="image/*" class="hidden" onchange="CodecModule.handleImageFile(event)" /></label>
+              <button onclick="CodecModule.clearImage()" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-red-500 transition-colors cursor-pointer">清除</button>
+            </div>
+          </div>
+          <div ondragover="event.preventDefault(); this.classList.add('ring-2','ring-fuchsia-500/50');" ondragleave="this.classList.remove('ring-2','ring-fuchsia-500/50');" ondrop="CodecModule.handleImageDrop(event)" class="p-3 min-h-[128px] flex items-center justify-center">
+            <div id="codec-image-empty" class="w-full py-7 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">将图片拖拽到这里，或点击右上角「选择图片」</div>
+            <div id="codec-image-preview" class="hidden w-full flex items-center gap-4">
+              <img id="codec-image-el" alt="图片预览" class="max-h-32 max-w-[38%] rounded-lg border border-slate-200 dark:border-slate-700 bg-[repeating-conic-gradient(#e2e8f0_0_25%,#f8fafc_0_50%)] bg-[length:16px_16px]" />
+              <div class="flex-1 min-w-0 text-xs space-y-1.5">
+                <div class="text-slate-500 dark:text-slate-400">尺寸 <span id="codec-image-dims" class="font-mono text-slate-800 dark:text-slate-100"></span></div>
+                <div class="text-slate-500 dark:text-slate-400">大小 <span id="codec-image-size" class="font-mono text-slate-800 dark:text-slate-100"></span></div>
+                <div class="text-slate-500 dark:text-slate-400">格式 <span id="codec-image-mime" class="font-mono text-slate-800 dark:text-slate-100"></span></div>
+                <button onclick="CodecModule.copyImage()" class="mt-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-fuchsia-600 hover:bg-fuchsia-500 text-white transition-colors cursor-pointer">复制 Data URL</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== 弹窗 1：导入 cURL 命令 Modal ==================== -->
+  <div id="curl-import-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111622] w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-orange-500/15 text-orange-500 text-xs font-bold">cURL</span>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">粘贴并自动拆解 cURL 命令</h3>
+        </div>
+        <button onclick="CurlModule.closeImportModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>支持浏览器 DevTools / Postman / Apifox 复制的完整 cURL 命令</span>
+          <button onclick="CurlModule.fillSampleCurl()" class="text-orange-500 hover:underline font-medium cursor-pointer">填入示例 cURL</button>
+        </div>
+        <textarea
+          id="curl-modal-textarea"
+          rows="7"
+          placeholder="curl -X POST 'https://jsonplaceholder.typicode.com/posts?env=prod' \&#10;  -H 'Content-Type: application/json' \&#10;  -H 'Authorization: Bearer your_token_here' \&#10;  -d '{&quot;title&quot;:&quot;Hello World&quot;,&quot;userId&quot;:1}'"
+          class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-orange-500"
+        ></textarea>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2">
+        <button onclick="CurlModule.closeImportModal()" class="px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer">取消</button>
+        <button onclick="CurlModule.confirmImport()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white cursor-pointer">立即解析填充</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：扩展架构说明 / + 扩展新工具指南 Modal ==================== -->
+  <div id="extend-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111622] w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-orange-500/15 text-orange-500 flex items-center justify-center font-bold text-xs">+</span>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">插件化架构：2 步扩展新功能模块</h3>
+        </div>
+        <button onclick="closeExtendGuideModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs text-slate-600 dark:text-slate-300 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed">
+          本工作台采用<strong class="text-slate-900 dark:text-white">数据驱动路由（TOOL_REGISTRY）+ 独立 DOM 容器隔离</strong>设计。后续你想新增 <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-orange-500">Base64 编解码</code>、<code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-orange-500">JWT 解析</code> 或 <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-orange-500">时间戳转换</code> 时，无需修改任何现有模块代码：
+        </p>
+
+        <div class="space-y-2">
+          <div class="font-semibold text-slate-900 dark:text-white">第 1 步：在 HTML &lt;main&gt; 中添加独立视图容器（id 必须为 view-你的模块id）</div>
+          <pre class="p-3 rounded-xl bg-slate-950 text-emerald-400 font-mono text-[11px] overflow-x-auto">&lt;section id="view-jwt-decoder" class="tool-view hidden h-full"&gt;
+  &lt;!-- 在这里编写你的独立新工具界面，互不干扰 --&gt;
+&lt;/section&gt;</pre>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-900 dark:text-white">第 2 步：在 js/modules/ 新建模块文件，并在 js/core.js 的 TOOL_REGISTRY 数组中追加一条配置</span>
+            <button onclick="copyExtendTemplate()" class="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold cursor-pointer">
+              复制注册模板代码
+            </button>
+          </div>
+          <pre id="extend-template-code" class="p-3 rounded-xl bg-slate-950 text-sky-300 font-mono text-[11px] overflow-x-auto">{
+  id: 'jwt-decoder',
+  name: 'JWT 令牌解析',
+  category: '安全与编码', // 自动归类或创建新分组
+  desc: '本地解码 JWT Header 与 Payload 载荷信息',
+  accentColor: 'text-purple-500',
+  iconSvg: '&lt;path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /&gt;',
+  onInit: () => { /* 模块首次激活时的初始化逻辑 */ }
+}</pre>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 flex justify-end">
+        <button onclick="closeExtendGuideModal()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 dark:bg-slate-700 text-white cursor-pointer">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：Diff 保存文件版本 Modal ==================== -->
+  <div id="diff-save-modal" onclick="if(event.target===this)DiffModule.closeSaveModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111622] w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-500 text-xs font-bold">版本归档</span>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">保存到文件版本库</h3>
+        </div>
+        <button onclick="DiffModule.closeSaveModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <!-- 1. 内容来源 A / B -->
+        <div class="space-y-1.5">
+          <div class="font-semibold text-slate-700 dark:text-slate-200">1. 选择要保存的内容来源</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="diff-save-src-a" onclick="DiffModule.setSaveSource('a')" class="px-3 py-2 rounded-xl border text-left transition-all cursor-pointer">
+              <div class="font-bold text-slate-800 dark:text-slate-100">左侧 A 内容</div>
+              <div id="diff-save-src-a-meta" class="text-[11px] text-slate-400 font-mono mt-0.5">空</div>
+            </button>
+            <button type="button" id="diff-save-src-b" onclick="DiffModule.setSaveSource('b')" class="px-3 py-2 rounded-xl border text-left transition-all cursor-pointer">
+              <div class="font-bold text-slate-800 dark:text-slate-100">右侧 B 内容</div>
+              <div id="diff-save-src-b-meta" class="text-[11px] text-slate-400 font-mono mt-0.5">空</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 目标文件（已有文件 vs 新建文件） -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">2. 目标文件</span>
+            <div class="inline-flex bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800">
+              <button type="button" id="diff-save-mode-existing" onclick="DiffModule.setSaveMode('existing')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-all">追加到已有文件</button>
+              <button type="button" id="diff-save-mode-new" onclick="DiffModule.setSaveMode('new')" class="px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-all">＋ 新建文件</button>
+            </div>
+          </div>
+
+          <div id="diff-save-existing-wrap">
+            <select id="diff-save-file-select" onchange="DiffModule.onSaveTargetChange()" class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-rose-500 cursor-pointer dark:[color-scheme:dark]"></select>
+          </div>
+          <div id="diff-save-new-wrap" class="hidden">
+            <input
+              id="diff-save-file-name"
+              type="text"
+              onkeydown="if(event.key==='Enter')DiffModule.confirmSaveVersion()"
+              placeholder="输入文件名，如：活动配置.json、nginx.conf、奖励表"
+              class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+        </div>
+
+        <!-- 3. 版本号与备注 -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="space-y-1">
+            <label for="diff-save-ver-label" class="block font-semibold text-slate-700 dark:text-slate-200">版本号</label>
+            <input
+              id="diff-save-ver-label"
+              type="text"
+              onkeydown="if(event.key==='Enter')DiffModule.confirmSaveVersion()"
+              placeholder="v1"
+              class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+          <div class="col-span-2 space-y-1">
+            <label for="diff-save-ver-note" class="block font-semibold text-slate-700 dark:text-slate-200">版本备注（选填）</label>
+            <input
+              id="diff-save-ver-note"
+              type="text"
+              onkeydown="if(event.key==='Enter')DiffModule.confirmSaveVersion()"
+              placeholder="如：上线前基准 / 调整限额参数（回车直接保存）"
+              class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+        </div>
+
+        <!-- 重复内容提示 -->
+        <div id="diff-save-dup-warn" class="hidden px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-700 dark:text-amber-300"></div>
+
+        <!-- 内容预览 -->
+        <div class="space-y-1">
+          <div class="text-[11px] text-slate-400">待保存内容预览</div>
+          <pre id="diff-save-preview" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 font-mono text-[11px] text-slate-600 dark:text-slate-300 max-h-20 overflow-hidden whitespace-pre-wrap break-all"></pre>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2">
+        <button onclick="DiffModule.closeSaveModal()" class="px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer">取消</button>
+        <button onclick="DiffModule.confirmSaveVersion()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white cursor-pointer">确认保存版本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：Diff 编辑版本信息 Modal ==================== -->
+  <div id="diff-edit-ver-modal" onclick="if(event.target===this)DiffModule.closeEditVerModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#111622] w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white">编辑版本信息</h3>
+        <button onclick="DiffModule.closeEditVerModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div id="diff-edit-ver-meta" class="text-[11px] text-slate-400"></div>
+        <div class="space-y-1">
+          <label for="diff-edit-ver-label" class="block font-semibold text-slate-700 dark:text-slate-200">版本号</label>
+          <input id="diff-edit-ver-label" type="text" onkeydown="if(event.key==='Enter')DiffModule.confirmEditVersion()" class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-rose-500" />
+        </div>
+        <div class="space-y-1">
+          <label for="diff-edit-ver-note" class="block font-semibold text-slate-700 dark:text-slate-200">版本备注</label>
+          <input id="diff-edit-ver-note" type="text" onkeydown="if(event.key==='Enter')DiffModule.confirmEditVersion()" placeholder="记录该版本的改动说明…" class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end gap-2">
+        <button onclick="DiffModule.closeEditVerModal()" class="px-4 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer">取消</button>
+        <button onclick="DiffModule.confirmEditVersion()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white cursor-pointer">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 Toast 容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 剪贴板兼容辅助框 -->
+  <textarea id="clipboard-helper" class="sr-only" aria-hidden="true"></textarea>
+
+  <!-- 核心骨架与各工具独立模块（按序加载，兼容 GitHub Pages / 本地服务 / 直接双击打开） -->
+  <script src="js/core.js"></script>
+  <script src="js/modules/json-parser.js"></script>
+  <script src="js/modules/yaml-parser.js"></script>
+  <script src="js/modules/curl-client.js"></script>
+  <script src="js/modules/diff-vault.js"></script>
+  <script src="js/modules/timestamp.js"></script>
+  <script src="js/modules/codec.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

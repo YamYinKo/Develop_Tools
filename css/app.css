@@ -1,0 +1,90 @@
+/* 自定义细滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* 侧边栏折叠状态样式控制 */
+#app-sidebar {
+  width: 210px;
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#app-sidebar.is-collapsed {
+  width: 60px;
+}
+#app-sidebar.is-collapsed .sidebar-text,
+#app-sidebar.is-collapsed .sidebar-category-title {
+  display: none;
+}
+#app-sidebar.is-collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 折叠态悬浮 Tooltip */
+#app-sidebar.is-collapsed .sidebar-nav-item:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 66px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  z-index: 60;
+  pointer-events: none;
+}
+
+/* JSON 折叠树样式 */
+.tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.tree-toggle:hover {
+  background-color: rgba(148, 163, 184, 0.2);
+}
+.tree-toggle.collapsed svg {
+  transform: rotate(-90deg);
+}
+.tree-children.hidden {
+  display: none;
+}
+
+/* 弹窗动画 */
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.animate-pop {
+  animation: popIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
