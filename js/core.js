@@ -332,3 +332,149 @@ function copyRow(label, value, extraClass = '') {
     <svg class="w-3 h-3 shrink-0 text-slate-300 dark:text-slate-600 group-hover:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
   </div>`;
 }
+
+// =========================================================================
+// IDEA 风格面板拖拽缩放控制器 (SplitPaneManager)
+// 支持比例模式（左右 / 上下双栏）与像素宽度模式（左右侧边面板），自动持久化到 localStorage
+// =========================================================================
+const SplitPaneManager = {
+  STORAGE_KEY: 'devstudio_layout_sizes_v1',
+  sizes: {},
+
+  init() {
+    this.loadSizes();
+    document.querySelectorAll('[data-split-key]').forEach(handle => {
+      this.bindHandle(handle);
+      this.applySaved(handle);
+    });
+  },
+
+  loadSizes() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '{}');
+      this.sizes = raw && typeof raw === 'object' ? raw : {};
+    } catch (_) {
+      this.sizes = {};
+    }
+  },
+
+  saveSizes() {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.sizes));
+    } catch (_) {}
+  },
+
+  getConfig(handle) {
+    return {
+      key: handle.dataset.splitKey,
+      axis: handle.dataset.splitAxis || 'x',           // 'x' 左右 | 'y' 上下
+      mode: handle.dataset.splitMode || 'ratio',       // 'ratio' 百分比比例 | 'px' 固定像素宽
+      side: handle.dataset.splitSide || 'left',        // mode='px' 时：'left' 调前一个 | 'right' 调后一个
+      min: Number(handle.dataset.splitMin) || (handle.dataset.splitMode === 'px' ? 200 : 18),
+      max: Number(handle.dataset.splitMax) || (handle.dataset.splitMode === 'px' ? 620 : 82),
+      def: Number(handle.dataset.splitDefault) || (handle.dataset.splitMode === 'px' ? 300 : 50)
+    };
+  },
+
+  applyValue(handle, val) {
+    const cfg = this.getConfig(handle);
+    const prev = handle.previousElementSibling;
+    const next = handle.nextElementSibling;
+    if (!prev || !next) return;
+
+    if (cfg.mode === 'px') {
+      const target = cfg.side === 'right' ? next : prev;
+      const px = Math.round(Math.max(cfg.min, Math.min(cfg.max, val)));
+      if (target.id === 'app-sidebar') {
+        target.style.setProperty('--sidebar-width', `${px}px`);
+      } else {
+        target.style.width = `${px}px`;
+      }
+      return;
+    }
+
+    // ratio 模式：使用 flex-grow 权重，窗口缩放时自动等比自适应
+    const pct = Math.max(cfg.min, Math.min(cfg.max, val));
+    prev.style.flex = `${pct} 1 0%`;
+    next.style.flex = `${100 - pct} 1 0%`;
+  },
+
+  applySaved(handle) {
+    const cfg = this.getConfig(handle);
+    const saved = this.sizes[cfg.key];
+    this.applyValue(handle, typeof saved === 'number' && Number.isFinite(saved) ? saved : cfg.def);
+  },
+
+  bindHandle(handle) {
+    const cfg = this.getConfig(handle);
+
+    handle.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const prev = handle.previousElementSibling;
+      const next = handle.nextElementSibling;
+      if (!prev || !next) return;
+      if (cfg.mode === 'px' && cfg.side === 'left' && prev.classList.contains('is-collapsed')) return;
+
+      e.preventDefault();
+      handle.classList.add('is-active');
+      document.body.classList.add('is-resizing', cfg.axis === 'y' ? 'is-resizing-y' : 'is-resizing-x');
+
+      const parent = handle.parentElement;
+      const parentRect = parent.getBoundingClientRect();
+      const handleRect = handle.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startPrevW = prev.getBoundingClientRect().width;
+      const startNextW = next.getBoundingClientRect().width;
+      let latestVal = this.sizes[cfg.key] ?? cfg.def;
+
+      const onMove = ev => {
+        if (cfg.mode === 'px') {
+          const dx = ev.clientX - startX;
+          if (cfg.side === 'right') {
+            const maxAllowed = Math.min(cfg.max, Math.max(cfg.min, parentRect.width - 360));
+            latestVal = Math.max(cfg.min, Math.min(maxAllowed, startNextW - dx));
+          } else {
+            const maxAllowed = Math.min(cfg.max, Math.max(cfg.min, parentRect.width - 420));
+            latestVal = Math.max(cfg.min, Math.min(maxAllowed, startPrevW + dx));
+          }
+          this.applyValue(handle, latestVal);
+          return;
+        }
+
+        if (cfg.axis === 'y') {
+          const usableH = Math.max(1, parentRect.height - handleRect.height);
+          const pos = ev.clientY - parentRect.top - handleRect.height / 2;
+          latestVal = Math.max(cfg.min, Math.min(cfg.max, (pos / usableH) * 100));
+        } else {
+          const usableW = Math.max(1, parentRect.width - handleRect.width);
+          const pos = ev.clientX - parentRect.left - handleRect.width / 2;
+          latestVal = Math.max(cfg.min, Math.min(cfg.max, (pos / usableW) * 100));
+        }
+        this.applyValue(handle, latestVal);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        handle.classList.remove('is-active');
+        document.body.classList.remove('is-resizing', 'is-resizing-x', 'is-resizing-y');
+        this.sizes[cfg.key] = Math.round(latestVal * 10) / 10;
+        this.saveSizes();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+
+    // 双击分割条恢复默认比例 / 宽度
+    handle.addEventListener('dblclick', () => {
+      delete this.sizes[cfg.key];
+      this.saveSizes();
+      this.applyValue(handle, cfg.def);
+      showToast('已恢复默认面板尺寸', 'info');
+    });
+  }
+};

@@ -95,6 +95,9 @@
     </div>
   </aside>
 
+  <!-- 左侧全局侧边栏拖拽缩放条 -->
+  <div id="sidebar-resize-handle" class="split-handle" data-split-key="sidebar" data-split-axis="x" data-split-mode="px" data-split-side="left" data-split-min="160" data-split-max="420" data-split-default="210" title="拖动调整侧边栏宽度 · 双击恢复默认"></div>
+
   <!-- ==================== 右侧完全独立的视图主容器 ==================== -->
   <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
     
@@ -127,10 +130,10 @@
       <!-- =====================================================================
            模块 1：独立 JSON 解析器 (id: 'view-json-parser')
            ===================================================================== -->
-      <section id="view-json-parser" class="tool-view h-full grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+      <section id="view-json-parser" class="tool-view h-full flex flex-col lg:flex-row gap-3 lg:gap-0 split-responsive-lg">
         
         <!-- 左侧：JSON 输入与操作区 (50%) -->
-        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
           <!-- 顶部操作工具栏 -->
           <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
             <div class="flex flex-wrap items-center gap-1">
@@ -186,8 +189,10 @@
           </div>
         </div>
 
+        <div class="split-handle split-handle-x" data-split-key="json-split" data-split-axis="x" data-split-mode="ratio" data-split-min="20" data-split-max="80" data-split-default="50" title="拖动调整左右宽度 · 双击恢复默认"></div>
+
         <!-- 右侧：JSON 可视化树形结构区 (50%) -->
-        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
           <!-- 右侧顶部工具栏（搜索、展开、折叠、复制） -->
           <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
             <!-- 关键词搜索框 -->
@@ -231,10 +236,10 @@
       <!-- =====================================================================
            模块 2：独立 YAML 解析器 (id: 'view-yaml-parser')
            ===================================================================== -->
-      <section id="view-yaml-parser" class="tool-view hidden h-full grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+      <section id="view-yaml-parser" class="tool-view hidden h-full flex flex-col lg:flex-row gap-3 lg:gap-0 split-responsive-lg">
         
         <!-- 左侧：YAML 编辑器与语法校验 (50%) -->
-        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
           <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
             <div class="flex flex-wrap items-center gap-1.5">
               <button onclick="YamlModule.loadSample()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">
@@ -279,8 +284,10 @@
           </div>
         </div>
 
+        <div class="split-handle split-handle-x" data-split-key="yaml-split" data-split-axis="x" data-split-mode="ratio" data-split-min="20" data-split-max="80" data-split-default="50" title="拖动调整左右宽度 · 双击恢复默认"></div>
+
         <!-- 右侧：YAML 转换与结构预览区 (50%) -->
-        <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
           <!-- 右侧顶部输出模式切换 & 联动导出栏 -->
           <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
             <!-- 输出模式切换 -->
@@ -414,11 +421,11 @@
         </div>
 
         <!-- 2. 主操作区（左） + 请求历史常驻面板（右） -->
-        <div class="flex-1 flex gap-3 min-h-0">
-        <div class="flex-1 grid grid-rows-2 gap-3 min-h-0 min-w-0">
+        <div class="flex-1 flex min-h-0">
+        <div class="flex-1 flex flex-col min-h-0 min-w-0">
           
           <!-- 上半区：请求参数配置 (Query Params / Headers / Body) -->
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="split-pane flex-1 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <div class="px-3.5 h-10 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <div class="flex items-center gap-1">
                 <button id="curl-req-tab-params" onclick="CurlModule.switchReqTab('params')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-orange-600 dark:text-orange-400 shadow-2xs border border-slate-200/70 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer">
@@ -463,8 +470,10 @@
             </div>
           </div>
 
+          <div class="split-handle split-handle-y" data-split-key="curl-v" data-split-axis="y" data-split-mode="ratio" data-split-min="18" data-split-max="82" data-split-default="50" title="拖动调整请求区与响应区高度 · 双击恢复默认"></div>
+
           <!-- 下半区：响应结果区 -->
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="split-pane flex-1 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <!-- 响应状态栏与视图 Tabs -->
             <div class="px-3.5 h-10 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <div class="flex items-center gap-1">
@@ -522,8 +531,10 @@
           </div>
         </div>
 
+        <div id="curl-history-splitter" class="split-handle split-handle-x" data-split-key="curl-history" data-split-axis="x" data-split-mode="px" data-split-side="right" data-split-min="220" data-split-max="560" data-split-default="304" title="拖动调整请求历史面板宽度 · 双击恢复默认"></div>
+
         <!-- 3. 右侧：请求历史常驻面板（点击任意一条即可还原那次请求） -->
-        <aside id="curl-history-panel" class="w-72 xl:w-80 shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <aside id="curl-history-panel" class="w-[304px] shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
           <!-- 面板头 -->
           <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -616,13 +627,13 @@
           </div>
         </div>
 
-        <!-- 主体：左侧对比工作区 + 右侧文件版本库面板 -->
-        <div class="flex-1 flex gap-3 min-h-0">
+        <!-- 主体：左侧对比工作区 + 右侧文件版本库面板（均支持 IDEA 风格拖拽调宽调高） -->
+        <div class="flex-1 flex min-h-0">
           <!-- 左侧主工作区：上半左右输入，下半对比结果 -->
-          <div class="flex-1 grid grid-rows-[minmax(0,1.05fr)_minmax(0,1fr)] gap-3 min-h-0 min-w-0">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 min-h-0">
+          <div class="flex-1 flex flex-col min-h-0 min-w-0">
+            <div class="split-pane flex-1 flex flex-col md:flex-row gap-3 md:gap-0 min-h-0 min-w-0 split-responsive-md">
               <!-- 左侧 A -->
-              <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+              <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
                 <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">A</span>
@@ -653,8 +664,10 @@
                 </div>
               </div>
 
+              <div class="split-handle split-handle-x" data-split-key="diff-ab" data-split-axis="x" data-split-mode="ratio" data-split-min="18" data-split-max="82" data-split-default="50" title="拖动调整 A / B 编辑区宽度 · 双击恢复默认"></div>
+
               <!-- 右侧 B -->
-              <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+              <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
                 <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300 shrink-0">B</span>
@@ -686,8 +699,10 @@
               </div>
             </div>
 
+            <div class="split-handle split-handle-y" data-split-key="diff-v" data-split-axis="y" data-split-mode="ratio" data-split-min="16" data-split-max="84" data-split-default="52" title="拖动调整编辑区与对比结果高度 · 双击恢复默认"></div>
+
             <!-- 对比结果 -->
-            <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+            <div class="split-pane flex-1 min-h-0 min-w-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
               <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-xs font-bold text-slate-900 dark:text-white shrink-0">对比结果</span>
@@ -704,8 +719,10 @@
             </div>
           </div>
 
+          <div id="diff-vault-splitter" class="split-handle split-handle-x" data-split-key="diff-vault" data-split-axis="x" data-split-mode="px" data-split-side="right" data-split-min="220" data-split-max="620" data-split-default="304" title="拖动调整文件版本库宽度 · 双击恢复默认"></div>
+
           <!-- 右侧：文件版本库常驻面板（按文件 + 版本号归档管理，随时载入对比 / 复制 / 下载） -->
-          <aside id="diff-vault-panel" class="w-72 xl:w-80 shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <aside id="diff-vault-panel" class="w-[304px] shrink-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <!-- 面板头 -->
             <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -796,9 +813,9 @@
         </div>
 
         <!-- 双向互转 -->
-        <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-0">
+        <div class="flex-1 flex flex-col lg:flex-row gap-3 lg:gap-0 min-h-0 split-responsive-lg">
           <!-- 时间戳 → 日期 -->
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">时间戳 → 日期</span>
               <button onclick="TimestampModule.fillNow()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">填入当前时间</button>
@@ -809,8 +826,9 @@
             </div>
             <div id="ts-to-date-result" class="flex-1 overflow-auto px-2 pb-2 select-text"></div>
           </div>
+          <div class="split-handle split-handle-x" data-split-key="ts-split" data-split-axis="x" data-split-mode="ratio" data-split-min="25" data-split-max="75" data-split-default="50" title="拖动调整左右宽度 · 双击恢复默认"></div>
           <!-- 日期 → 时间戳 -->
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400">日期 → 时间戳</span>
               <button onclick="TimestampModule.fillNow()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer">填入当前时间</button>
@@ -846,8 +864,8 @@
         </div>
 
         <!-- 输入 / 输出 -->
-        <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3 min-h-0">
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div class="flex-1 flex flex-col lg:flex-row gap-3 lg:gap-0 min-h-0 split-responsive-lg">
+          <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400 shrink-0">输入</span>
@@ -858,7 +876,8 @@
             <textarea id="codec-input" spellcheck="false" oninput="CodecModule.updateCounts()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')CodecModule.run('encode')" class="flex-1 min-h-0 w-full p-4 font-mono text-[13px] leading-relaxed bg-transparent text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
             <div class="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-400 shrink-0 font-mono"><span id="codec-input-count">0 字符</span></div>
           </div>
-          <div class="bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+          <div class="split-handle split-handle-x" data-split-key="codec-split" data-split-axis="x" data-split-mode="ratio" data-split-min="20" data-split-max="80" data-split-default="50" title="拖动调整左右宽度 · 双击恢复默认"></div>
+          <div class="split-pane flex-1 min-w-0 min-h-0 bg-white dark:bg-[#111622] rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
             <div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 dark:bg-slate-900/50 shrink-0">
               <div class="flex items-center gap-1.5">
                 <button id="codec-encode-btn" onclick="CodecModule.run('encode')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition-colors cursor-pointer">编码 →</button>
@@ -1025,6 +1044,7 @@
             <input
               id="diff-save-file-name"
               type="text"
+              oninput="DiffModule.updateSaveTypeBadge()"
               onkeydown="if(event.key==='Enter')DiffModule.confirmSaveVersion()"
               placeholder="输入文件名，如：活动配置.json、nginx.conf、奖励表"
               class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-rose-500"
@@ -1061,7 +1081,10 @@
 
         <!-- 内容预览 -->
         <div class="space-y-1">
-          <div class="text-[11px] text-slate-400">待保存内容预览</div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">待保存内容预览</span>
+            <span id="diff-save-type-badge" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono"></span>
+          </div>
           <pre id="diff-save-preview" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 font-mono text-[11px] text-slate-600 dark:text-slate-300 max-h-20 overflow-hidden whitespace-pre-wrap break-all"></pre>
         </div>
       </div>

@@ -319,7 +319,7 @@ const DiffModule = {
     document.getElementById('diff-input-a').value = JSON.stringify(a, null, 2);
     document.getElementById('diff-input-b').value = JSON.stringify(b, null, 2);
     this.sideMeta = { a: null, b: null };
-    this.lastImportedName = { a: 'env_config.json', b: 'env_config.json' };
+    this.lastImportedName = { a: '', b: '' };
     this.renderSideTag('a');
     this.renderSideTag('b');
     this.refreshVaultUI();
@@ -375,6 +375,7 @@ const DiffModule = {
       const text = await navigator.clipboard.readText();
       document.getElementById(`diff-input-${side}`).value = text;
       this.sideMeta[side] = null;
+      this.lastImportedName[side] = '';
       this.renderSideTag(side);
       this.refreshVaultUI();
       this.compute();
@@ -457,7 +458,176 @@ const DiffModule = {
 
   toggleVaultPanel() {
     const panel = document.getElementById('diff-vault-panel');
-    panel.classList.toggle('hidden');
+    const splitter = document.getElementById('diff-vault-splitter');
+    const hidden = panel.classList.toggle('hidden');
+    if (splitter) splitter.classList.toggle('hidden', hidden);
+  },
+
+  // ---------- 文件类型智能识别（JSON / YAML / TOML / ENV / INI / XML / SQL / CONF / MD 等，不确定回退 TXT） ----------
+  KNOWN_EXTS: {
+    json: { ext: 'json', label: 'JSON', mime: 'application/json;charset=utf-8', badgeCls: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400' },
+    yaml: { ext: 'yaml', label: 'YAML', mime: 'application/x-yaml;charset=utf-8', badgeCls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' },
+    yml:  { ext: 'yml',  label: 'YAML', mime: 'application/x-yaml;charset=utf-8', badgeCls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' },
+    toml: { ext: 'toml', label: 'TOML', mime: 'text/plain;charset=utf-8', badgeCls: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400' },
+    ini:  { ext: 'ini',  label: 'INI',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400' },
+    conf: { ext: 'conf', label: 'CONF', mime: 'text/plain;charset=utf-8', badgeCls: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400' },
+    cfg:  { ext: 'cfg',  label: 'CFG',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400' },
+    env:  { ext: 'env',  label: 'ENV',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400' },
+    properties: { ext: 'properties', label: 'PROP', mime: 'text/plain;charset=utf-8', badgeCls: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400' },
+    xml:  { ext: 'xml',  label: 'XML',  mime: 'application/xml;charset=utf-8', badgeCls: 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400' },
+    html: { ext: 'html', label: 'HTML', mime: 'text/html;charset=utf-8', badgeCls: 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400' },
+    htm:  { ext: 'htm',  label: 'HTML', mime: 'text/html;charset=utf-8', badgeCls: 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400' },
+    svg:  { ext: 'svg',  label: 'SVG',  mime: 'image/svg+xml;charset=utf-8', badgeCls: 'bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/15 dark:text-fuchsia-400' },
+    sql:  { ext: 'sql',  label: 'SQL',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400' },
+    sh:   { ext: 'sh',   label: 'SH',   mime: 'text/plain;charset=utf-8', badgeCls: 'bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400' },
+    md:   { ext: 'md',   label: 'MD',   mime: 'text/markdown;charset=utf-8', badgeCls: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400' },
+    csv:  { ext: 'csv',  label: 'CSV',  mime: 'text/csv;charset=utf-8', badgeCls: 'bg-lime-50 text-lime-700 dark:bg-lime-500/15 dark:text-lime-400' },
+    js:   { ext: 'js',   label: 'JS',   mime: 'application/javascript;charset=utf-8', badgeCls: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400' },
+    ts:   { ext: 'ts',   label: 'TS',   mime: 'text/plain;charset=utf-8', badgeCls: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400' },
+    py:   { ext: 'py',   label: 'PY',   mime: 'text/plain;charset=utf-8', badgeCls: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400' },
+    go:   { ext: 'go',   label: 'GO',   mime: 'text/plain;charset=utf-8', badgeCls: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400' },
+    java: { ext: 'java', label: 'JAVA', mime: 'text/plain;charset=utf-8', badgeCls: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400' },
+    css:  { ext: 'css',  label: 'CSS',  mime: 'text/css;charset=utf-8', badgeCls: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400' },
+    log:  { ext: 'log',  label: 'LOG',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+    txt:  { ext: 'txt',  label: 'TXT',  mime: 'text/plain;charset=utf-8', badgeCls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }
+  },
+  typeCache: new Map(),
+
+  detectFileType(content, fileName = '', cacheKey = '') {
+    if (cacheKey && this.typeCache.has(cacheKey)) {
+      return this.typeCache.get(cacheKey);
+    }
+    const res = this._detectFileTypeImpl(content, fileName);
+    if (cacheKey) {
+      if (this.typeCache.size > 500) this.typeCache.clear();
+      this.typeCache.set(cacheKey, res);
+    }
+    return res;
+  },
+
+  _detectFileTypeImpl(content, fileName = '') {
+    // 1. 文件名已有明确已知后缀（如 .yaml / .yml / .json / .conf / .toml / .txt）时优先尊重
+    const cleanName = String(fileName || '').trim();
+    const extMatch = cleanName.match(/^.+\.([a-zA-Z0-9]{1,10})$/);
+    if (extMatch) {
+      const extKey = extMatch[1].toLowerCase();
+      if (this.KNOWN_EXTS[extKey]) return this.KNOWN_EXTS[extKey];
+    }
+
+    const raw = String(content || '').replace(/^\uFEFF/, '');
+    const trimmed = raw.trim();
+    if (!trimmed) return this.KNOWN_EXTS.txt;
+
+    // 2. JSON（对象或数组）
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      const p = this.tryParse(trimmed);
+      if (p.ok && p.value !== null && typeof p.value === 'object') {
+        return this.KNOWN_EXTS.json;
+      }
+    }
+
+    // 3. HTML / SVG / XML
+    if (/^<!DOCTYPE\s+html\b/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) return this.KNOWN_EXTS.html;
+    if (/^<svg[\s>]/i.test(trimmed)) return this.KNOWN_EXTS.svg;
+    if (/^<\?xml\b/i.test(trimmed) || /^<[a-zA-Z_][\w:.-]*(?:\s[^>]*)?>[\s\S]*<\/[a-zA-Z_][\w:.-]+>\s*$/.test(trimmed)) {
+      return this.KNOWN_EXTS.xml;
+    }
+
+    // 4. Shell 脚本
+    if (/^#!\s*\/(?:usr\/bin\/env\s+)?(?:ba|z|k|da)?sh\b/i.test(trimmed)) {
+      return this.KNOWN_EXTS.sh;
+    }
+
+    const rawLines = raw.split(/\r?\n/);
+    const nonEmptyLines = rawLines.map(l => l.trim()).filter(Boolean);
+    const codeLines = nonEmptyLines.filter(l => !l.startsWith('#') && !l.startsWith('//') && !l.startsWith(';'));
+
+    // 5. Nginx / C 风格大括号配置 (.conf)
+    if (/\b(?:server|http|events|upstream|location)\b[^{]*\{[\s\S]*;\s*\}/m.test(trimmed)) {
+      return this.KNOWN_EXTS.conf;
+    }
+
+    // 6. .env / .toml / .ini / .properties（基于 = 键值对的配置，在 YAML 之前判定）
+    const sectionLines = codeLines.filter(l => /^\[[^\[\]\r\n]+\]$/.test(l) || /^\[\[[^\[\]\r\n]+\]\]$/.test(l));
+    const eqLines = codeLines.filter(l => /^[a-zA-Z0-9_.-]+\s*=/.test(l));
+    const envLines = codeLines.filter(l => /^(?:export\s+)?[A-Z][A-Z0-9_]*\s*=/.test(l));
+    const propLines = codeLines.filter(l => /^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+\s*=/.test(l));
+
+    if (!sectionLines.length && codeLines.length >= 2 && envLines.length / codeLines.length >= 0.8) {
+      return this.KNOWN_EXTS.env;
+    }
+    if (sectionLines.length >= 1 && eqLines.length >= 1) {
+      const hasTomlSyntax = sectionLines.some(l => l.startsWith('[[')) ||
+        eqLines.some(l => /=\s*(?:"[^"]*"|'[^']*'|true|false|\[.*\]|\{.*\})\s*(?:#.*)?$/.test(l));
+      return hasTomlSyntax ? this.KNOWN_EXTS.toml : this.KNOWN_EXTS.ini;
+    }
+    if (codeLines.length >= 2 && propLines.length / codeLines.length >= 0.75) {
+      return this.KNOWN_EXTS.properties;
+    }
+    if (codeLines.length >= 2 && eqLines.length / codeLines.length >= 0.8 &&
+        eqLines.some(l => /=\s*(?:"[^"]*"|'[^']*'|true|false|\[)/.test(l))) {
+      return this.KNOWN_EXTS.toml;
+    }
+
+    // 7. YAML（结合 js-yaml 真实解析 + YAML 结构特征，避免普通纯文本与 Markdown 列表误判）
+    if (typeof jsyaml !== 'undefined') {
+      try {
+        const docs = [];
+        jsyaml.loadAll(trimmed, doc => docs.push(doc));
+        const hasStructuredDoc = docs.some(d => d !== null && typeof d === 'object');
+        if (hasStructuredDoc) {
+          const kvLines = codeLines.filter(l => /^(?:[a-zA-Z0-9_.-]+|["'][^"']+["'])\s*:(?:\s|$)/.test(l)).length;
+          const listLines = codeLines.filter(l => /^-\s+\S/.test(l)).length;
+          const hasDocSep = /^---\s*$/m.test(raw);
+          const hasIndentBlock = rawLines.some(l => /^(?: {2,}|\t+)(?:(?:[a-zA-Z0-9_.-]+|["'][^"']+["'])\s*:|-\s+\S)/.test(l));
+          const looksLikeMarkdown = rawLines.some(l => /^#{2,6}\s+\S/.test(l)) || /^```/m.test(raw) || /\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(raw);
+          if (kvLines >= 2 || (kvLines >= 1 && (hasIndentBlock || listLines >= 1 || hasDocSep)) || (listLines >= 2 && !looksLikeMarkdown)) {
+            return this.KNOWN_EXTS.yaml;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 8. SQL
+    if (/^\s*(?:--.*\n\s*)*(?:SELECT\b[\s\S]+\bFROM\b|CREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|VIEW|INDEX|DATABASE|FUNCTION|PROCEDURE)\b|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|ALTER\s+TABLE\b|DROP\s+(?:TABLE|VIEW|INDEX)\b)/i.test(trimmed)) {
+      return this.KNOWN_EXTS.sql;
+    }
+
+    // 9. Markdown（在 YAML 之后判定，避免把 YAML 的 # 注释误判为标题）
+    const mdHeadings = rawLines.filter(l => /^#{1,6}\s+\S/.test(l)).length;
+    if (mdHeadings >= 1) {
+      const hasFence = /^```/m.test(raw);
+      const hasLink = /\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(raw);
+      const hasMdList = rawLines.filter(l => /^\s*(?:[-*+]|\d+\.)\s+\S/.test(l)).length >= 2;
+      if (mdHeadings >= 2 || hasFence || hasLink || hasMdList) {
+        return this.KNOWN_EXTS.md;
+      }
+    }
+
+    // 10. CSV（至少 3 行且每行逗号数一致 >= 2）
+    if (nonEmptyLines.length >= 3 && nonEmptyLines.length <= 5000) {
+      const sample = nonEmptyLines.slice(0, 10);
+      const firstCommas = (sample[0].match(/,/g) || []).length;
+      if (firstCommas >= 2 && sample.every(l => (l.match(/,/g) || []).length === firstCommas)) {
+        return this.KNOWN_EXTS.csv;
+      }
+    }
+
+    // 不确定一律归为 TXT
+    return this.KNOWN_EXTS.txt;
+  },
+
+  buildDownloadFilename(file, version) {
+    const clean = s => String(s).replace(/[\\/:*?"<>|]+/g, '_').trim();
+    const baseName = clean(file.name) || 'file';
+    const verPart = clean(version.label) || `v${version.seq}`;
+    const detected = this.detectFileType(version.content, file.name, `${version.id}|${file.name}|${version.content.length}`);
+    const extMatch = baseName.match(/^(.*)\.([a-zA-Z0-9]{1,10})$/);
+    const hasKnownExt = extMatch && extMatch[1] && this.KNOWN_EXTS[extMatch[2].toLowerCase()];
+    const filename = hasKnownExt
+      ? `${extMatch[1]}_${verPart}.${extMatch[2]}`
+      : `${baseName}_${verPart}.${detected.ext}`;
+    return { filename, detected };
   },
 
   // ---------- 文件版本库 UI 刷新与版本载入 ----------
@@ -687,11 +857,15 @@ const DiffModule = {
         : file.versions;
 
       const latestVer = file.versions[0];
+      const fileType = latestVer
+        ? this.detectFileType(latestVer.content, file.name, `${latestVer.id}|${file.name}|${latestVer.content.length}`)
+        : this.KNOWN_EXTS.txt;
       const versionsHtml = isExpanded ? `<div class="px-2 pb-2 space-y-1.5">${visibleVersions.map(v => {
         const realIdx = file.versions.findIndex(x => x.id === v.id);
         const hasPrev = realIdx > -1 && realIdx < file.versions.length - 1;
         const isA = this.sideMeta.a && this.sideMeta.a.fileId === file.id && this.sideMeta.a.versionId === v.id;
         const isB = this.sideMeta.b && this.sideMeta.b.fileId === file.id && this.sideMeta.b.versionId === v.id;
+        const { filename: dlName, detected: verType } = this.buildDownloadFilename(file, v);
         const cardHighlight = isA || isB
           ? 'border-blue-400/70 dark:border-blue-500/50 bg-blue-50/40 dark:bg-blue-500/5'
           : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-rose-400/60';
@@ -705,13 +879,16 @@ const DiffModule = {
               <span class="font-mono text-[10px] text-slate-400 ml-auto shrink-0" title="${this.formatTime(v.createdAt)}">${this.formatShortTime(v.createdAt)}</span>
             </div>
             ${v.note ? `<div class="mt-1 text-[11px] text-slate-700 dark:text-slate-200 break-words leading-snug" title="${escapeHtml(v.note)}">${escapeHtml(v.note)}</div>` : ''}
-            <div class="mt-1 text-[10px] font-mono text-slate-400">${v.lines} 行 · ${this.formatSize(v.sizeBytes)}</div>
+            <div class="mt-1 text-[10px] font-mono text-slate-400 flex items-center justify-between gap-1">
+              <span>${v.lines} 行 · ${this.formatSize(v.sizeBytes)}</span>
+              <span class="px-1 py-0.2 rounded text-[9px] font-bold ${verType.badgeCls}">.${escapeHtml(verType.ext)}</span>
+            </div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1">
               <button onclick="DiffModule.applyVersion('${file.id}','${v.id}','a')" title="载入到左侧 A" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-blue-600 hover:text-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">设为A</button>
               <button onclick="DiffModule.applyVersion('${file.id}','${v.id}','b')" title="载入到右侧 B" class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 hover:bg-orange-500 hover:text-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">设为B</button>
               ${hasPrev ? `<button onclick="DiffModule.compareWithPrevious('${file.id}','${v.id}')" title="与上一个版本对比（上版→A，此版→B）" class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 hover:bg-blue-600 hover:text-white dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 transition-colors cursor-pointer">比上版</button>` : ''}
               <button onclick="DiffModule.copyVersion('${file.id}','${v.id}')" title="复制该版本完整内容" class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 hover:bg-emerald-600 hover:text-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">复制</button>
-              <button onclick="DiffModule.downloadVersion('${file.id}','${v.id}')" title="下载该版本为本地文件" class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 hover:bg-slate-700 hover:text-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">下载</button>
+              <button onclick="DiffModule.downloadVersion('${file.id}','${v.id}')" title="下载为 ${escapeHtml(dlName)}" class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 hover:bg-slate-700 hover:text-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">下载</button>
               <button onclick="DiffModule.openEditVerModal('${file.id}','${v.id}')" title="修改版本号或备注" class="ml-auto px-1 py-0.5 rounded text-[10px] text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">✎</button>
               <button onclick="DiffModule.deleteVersion('${file.id}','${v.id}')" title="删除该版本" class="px-1 py-0.5 rounded text-[10px] text-slate-400 hover:text-red-500 cursor-pointer">✕</button>
             </div>
@@ -725,6 +902,7 @@ const DiffModule = {
             <div class="flex items-center gap-1.5">
               <svg class="w-3 h-3 shrink-0 text-slate-400 transition-transform duration-150 ${isExpanded ? '' : '-rotate-90'}" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="text-xs font-bold text-slate-800 dark:text-slate-100 flex-1 min-w-0 truncate" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+              <span class="px-1.5 py-0.2 rounded text-[9px] font-bold font-mono shrink-0 ${fileType.badgeCls}" title="自动识别文件类型：.${escapeHtml(fileType.ext)}">${escapeHtml(fileType.label)}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">${file.versions.length}版</span>
             </div>
             <div class="mt-1 pl-4 flex items-center justify-between gap-1.5 text-[10px] text-slate-400">
@@ -868,6 +1046,28 @@ const DiffModule = {
 
     const preview = content.length > 400 ? content.slice(0, 400) + '\n…' : content;
     document.getElementById('diff-save-preview').textContent = preview || '(空)';
+    this.updateSaveTypeBadge();
+  },
+
+  updateSaveTypeBadge() {
+    const badge = document.getElementById('diff-save-type-badge');
+    if (!badge) return;
+    const { source, mode } = this.saveModalState;
+    const content = document.getElementById(`diff-input-${source}`).value;
+    if (!content.trim()) {
+      badge.classList.add('hidden');
+      return;
+    }
+    let nameHint = '';
+    if (mode === 'new') {
+      nameHint = document.getElementById('diff-save-file-name').value.trim();
+    } else {
+      const f = this.findFile(document.getElementById('diff-save-file-select').value);
+      nameHint = f ? f.name : '';
+    }
+    const detected = this.detectFileType(content, nameHint);
+    badge.textContent = `自动识别：${detected.label} (.${detected.ext})`;
+    badge.className = `px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${detected.badgeCls}`;
   },
 
   async confirmSaveVersion() {
@@ -967,18 +1167,8 @@ const DiffModule = {
   downloadVersion(fileId, versionId) {
     const { file, version } = this.findVersion(fileId, versionId);
     if (!file || !version) return;
-    const clean = s => String(s).replace(/[\\/:*?"<>|]+/g, '_').trim();
-    const baseName = clean(file.name) || 'file';
-    const verPart = clean(version.label) || `v${version.seq}`;
-    const dotIdx = baseName.lastIndexOf('.');
-    let filename;
-    if (dotIdx > 0 && dotIdx < baseName.length - 1) {
-      filename = `${baseName.slice(0, dotIdx)}_${verPart}${baseName.slice(dotIdx)}`;
-    } else {
-      const isJson = this.tryParse(version.content).ok;
-      filename = `${baseName}_${verPart}.${isJson ? 'json' : 'txt'}`;
-    }
-    const blob = new Blob([version.content], { type: 'text/plain;charset=utf-8' });
+    const { filename, detected } = this.buildDownloadFilename(file, version);
+    const blob = new Blob([version.content], { type: detected.mime || 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1215,8 +1405,21 @@ const DiffModule = {
 
     const fmtA = document.getElementById('diff-fmt-a');
     const fmtB = document.getElementById('diff-fmt-b');
-    if (fmtA) fmtA.textContent = a.trim() ? (pa.ok ? 'JSON' : 'TEXT') : '';
-    if (fmtB) fmtB.textContent = b.trim() ? (pb.ok ? 'JSON' : 'TEXT') : '';
+    const renderFmtBadge = (el, text, side) => {
+      if (!el) return;
+      if (!text.trim()) {
+        el.textContent = '';
+        el.className = 'text-[10px]';
+        return;
+      }
+      // 编辑器底部始终优先按实时正文内容识别（仅在正文未改动且明确关联已存文件时辅助参考文件名）
+      const hintName = (this.sideMeta[side] && !this.sideMeta[side].dirty) ? this.sideMeta[side].fileName : '';
+      const t = this.detectFileType(text, hintName);
+      el.textContent = `${t.label} (.${t.ext})`;
+      el.className = `px-1.5 py-0.2 rounded text-[10px] font-bold font-mono ${t.badgeCls}`;
+    };
+    renderFmtBadge(fmtA, a, 'a');
+    renderFmtBadge(fmtB, b, 'b');
 
     if (pa.ok && pb.ok) {
       rows = this.diffJson(pa.value, pb.value, '$');

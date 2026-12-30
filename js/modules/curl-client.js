@@ -685,11 +685,14 @@ const CurlModule = {
 
   toggleHistoryPanel() {
     const panel = document.getElementById('curl-history-panel');
+    const splitter = document.getElementById('curl-history-splitter');
     if (panel.classList.contains('hidden')) {
       this.renderHistoryList();
       panel.classList.remove('hidden');
+      if (splitter) splitter.classList.remove('hidden');
     } else {
       panel.classList.add('hidden');
+      if (splitter) splitter.classList.add('hidden');
     }
   },
 

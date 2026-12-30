@@ -3,5 +3,6 @@
 // =========================================================================
 window.addEventListener('DOMContentLoaded', () => {
   renderSidebarMenu();
+  SplitPaneManager.init();
   switchToolModule('json-parser');
 });
