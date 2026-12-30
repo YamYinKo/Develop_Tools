@@ -173,14 +173,14 @@ const CurlModule = {
   },
 
   onUrlInput(val) {
-    if (!val.trim().toLowerCase().startsWith('curl ')) {
+    if (!/^curl\s+/i.test(val.trim())) {
       this.syncUrlToParams();
     }
   },
 
   onUrlPaste(e) {
     const pasted = (e.clipboardData || window.clipboardData).getData('text');
-    if (pasted && pasted.trim().toLowerCase().startsWith('curl ')) {
+    if (pasted && /^curl\s+/i.test(pasted.trim())) {
       e.preventDefault();
       this.parseAndApplyCurl(pasted);
     }
@@ -252,7 +252,7 @@ const CurlModule = {
 
   parseAndApplyCurl(curlStr) {
     try {
-      const cleaned = curlStr.replace(/\\\r?\n/g, ' ').trim();
+      const cleaned = curlStr.replace(/(?:\\|\^)\r?\n/g, ' ').trim();
       const tokens = [];
       let cur = '';
       let quote = null;
@@ -260,15 +260,30 @@ const CurlModule = {
       for (let i = 0; i < cleaned.length; i++) {
         const ch = cleaned[i];
         if (quote) {
-          if (ch === quote && cleaned[i - 1] !== '\\') {
-            quote = null;
-          } else if (ch === '\\' && quote === '"' && (cleaned[i + 1] === '"' || cleaned[i + 1] === '\\')) {
+          if (quote === '"' && ch === '\\' && i + 1 < cleaned.length && '"\\$`'.includes(cleaned[i + 1])) {
             cur += cleaned[++i];
+          } else if (ch === quote) {
+            quote = null;
           } else {
             cur += ch;
           }
         } else {
-          if (ch === '"' || ch === "'") {
+          if (ch === '$' && cleaned[i + 1] === "'") {
+            // bash ANSI-C 引号 $'...'
+            i += 2;
+            while (i < cleaned.length && cleaned[i] !== "'") {
+              if (cleaned[i] === '\\' && i + 1 < cleaned.length) {
+                const nxt = cleaned[++i];
+                const escMap = { n: '\n', r: '\r', t: '\t', "'": "'", '\\': '\\' };
+                cur += escMap[nxt] !== undefined ? escMap[nxt] : nxt;
+              } else {
+                cur += cleaned[i];
+              }
+              i++;
+            }
+          } else if (ch === '\\' && i + 1 < cleaned.length) {
+            cur += cleaned[++i];
+          } else if (ch === '"' || ch === "'") {
             quote = ch;
           } else if (/\s/.test(ch)) {
             if (cur.length > 0) { tokens.push(cur); cur = ''; }
@@ -283,43 +298,99 @@ const CurlModule = {
       }
 
       let method = null;
+      let forceGet = false;
       let url = '';
       const headers = [];
-      let body = '';
+      const dataParts = [];
       let cookieStr = '';
 
+      const IGNORED_VALUE_FLAGS = new Set([
+        '-m', '--max-time', '--connect-timeout', '-o', '--output', '-x', '--proxy',
+        '-U', '--proxy-user', '--cert', '--key', '--cacert', '--resolve',
+        '--interface', '--retry', '--retry-delay', '-w', '--write-out',
+        '-c', '--cookie-jar', '-D', '--dump-header'
+      ]);
+
       for (let i = 1; i < tokens.length; i++) {
-        const t = tokens[i];
-        if (t === '-X' || t === '--request') {
-          method = (tokens[++i] || 'GET').toUpperCase();
-        } else if (t === '-H' || t === '--header') {
-          const h = tokens[++i] || '';
+        const rawTok = tokens[i];
+        let flag = rawTok;
+        let inlineVal = null;
+        if (rawTok.startsWith('--') && rawTok.includes('=')) {
+          const eq = rawTok.indexOf('=');
+          flag = rawTok.slice(0, eq);
+          inlineVal = rawTok.slice(eq + 1);
+        }
+        const nextVal = () => (inlineVal !== null ? inlineVal : (tokens[++i] || ''));
+
+        if (flag === '-G' || flag === '--get') {
+          forceGet = true;
+        } else if (flag === '-X' || flag === '--request') {
+          method = nextVal().toUpperCase();
+        } else if (flag === '--url') {
+          url = nextVal();
+        } else if (flag === '-H' || flag === '--header') {
+          const h = nextVal();
           const sep = h.indexOf(':');
           if (sep > -1) {
             headers.push({ enabled: true, key: h.slice(0, sep).trim(), value: h.slice(sep + 1).trim() });
           }
-        } else if (['-d', '--data', '--data-raw', '--data-binary', '--data-ascii'].includes(t)) {
-          body = tokens[++i] || '';
-          if (!method) method = 'POST';
-        } else if (t === '-b' || t === '--cookie') {
+        } else if (flag === '--data-urlencode') {
+          dataParts.push({ raw: nextVal(), urlencode: true });
+        } else if (['-d', '--data', '--data-raw', '--data-binary', '--data-ascii'].includes(flag)) {
+          dataParts.push({ raw: nextVal(), urlencode: false });
+        } else if (flag === '-b' || flag === '--cookie') {
           // 仅支持直接的 cookie 字符串（k=v 形式）；文件路径形式（cookie jar）在浏览器里无法读取
-          const cv = tokens[++i] || '';
+          const cv = nextVal();
           if (cv && /=/.test(cv)) {
             cookieStr = cookieStr ? `${cookieStr}; ${cv}` : cv;
           }
-        } else if (t === '-A' || t === '--user-agent') {
-          headers.push({ enabled: true, key: 'User-Agent', value: tokens[++i] || '' });
-        } else if (t === '-e' || t === '--referer') {
-          headers.push({ enabled: true, key: 'Referer', value: tokens[++i] || '' });
-        } else if (t === '-u' || t === '--user') {
-          headers.push({ enabled: true, key: 'Authorization', value: 'Basic ' + btoa(tokens[++i] || '') });
-        } else if (!t.startsWith('-') && !url) {
-          url = t;
+        } else if (flag === '-A' || flag === '--user-agent') {
+          headers.push({ enabled: true, key: 'User-Agent', value: nextVal() });
+        } else if (flag === '-e' || flag === '--referer') {
+          headers.push({ enabled: true, key: 'Referer', value: nextVal() });
+        } else if (flag === '-u' || flag === '--user') {
+          headers.push({ enabled: true, key: 'Authorization', value: 'Basic ' + btoa(nextVal()) });
+        } else if (IGNORED_VALUE_FLAGS.has(flag)) {
+          nextVal();
+        } else if (!rawTok.startsWith('-') && !url) {
+          url = rawTok;
         }
       }
 
       if (!url) throw new Error('未能提取目标 URL');
-      if (!method) method = 'GET';
+
+      const encodeDataPart = (part) => {
+        if (!part.urlencode) return part.raw;
+        const eq = part.raw.indexOf('=');
+        if (eq === -1) return encodeURIComponent(part.raw);
+        if (eq === 0) return encodeURIComponent(part.raw.slice(1));
+        return `${encodeURIComponent(part.raw.slice(0, eq))}=${encodeURIComponent(part.raw.slice(eq + 1))}`;
+      };
+
+      let body = '';
+      if (forceGet) {
+        if (!method) method = 'GET';
+        if (dataParts.length) {
+          const extraQs = dataParts.map(encodeDataPart).filter(Boolean).join('&');
+          if (extraQs) {
+            const hashIdx = url.indexOf('#');
+            const base = hashIdx > -1 ? url.slice(0, hashIdx) : url;
+            const hash = hashIdx > -1 ? url.slice(hashIdx) : '';
+            const joiner = base.includes('?') ? (base.endsWith('?') || base.endsWith('&') ? '' : '&') : '?';
+            url = `${base}${joiner}${extraQs}${hash}`;
+          }
+        }
+      } else {
+        if (dataParts.length) {
+          if (!method) method = 'POST';
+          body = dataParts.map(encodeDataPart).join('&');
+          const hasCt = headers.some(h => h.key.toLowerCase() === 'content-type');
+          if (!hasCt && (dataParts.some(p => p.urlencode) || dataParts.length > 1)) {
+            headers.push({ enabled: true, key: 'Content-Type', value: 'application/x-www-form-urlencoded' });
+          }
+        }
+        if (!method) method = 'GET';
+      }
 
       // --cookie 合并为标准 Cookie 请求头（与已有 Cookie 头去重合并）
       if (cookieStr) {
@@ -345,6 +416,9 @@ const CurlModule = {
           document.getElementById('curl-body-editor').value = body;
         }
         this.switchReqTab('body');
+      } else {
+        document.getElementById('curl-body-editor').value = '';
+        this.switchReqTab(this.params.length ? 'params' : (this.headers.length ? 'headers' : 'params'));
       }
 
       showToast(`已成功解析 cURL (${method})`, 'success');
